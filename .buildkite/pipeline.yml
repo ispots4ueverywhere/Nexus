@@ -1,0 +1,53 @@
+
+steps:
+  - label: ":node: Install Dependencies"
+    command: |
+      set -e
+      node --version
+      npm --version
+
+      if [ -f package-lock.json ]; then
+        npm ci
+      else
+        npm install
+      fi
+
+  - label: ":test_tube: Test NEXUS"
+    command: |
+      set -e
+
+      if node -e "process.exit(require('./package.json').scripts?.test ? 0 : 1)"; then
+        npm test
+      else
+        echo "No test script found. Skipping tests."
+      fi
+
+  - label: ":rocket: Run NEXUS"
+    command: |
+      set -Eeuo pipefail
+
+      if node -e "process.exit(require('./package.json').scripts?.start ? 0 : 1)"; then
+        npm start &
+      else
+        node index.js &
+      fi
+
+      APP_PID=$!
+      trap 'kill "$APP_PID" 2>/dev/null || true' EXIT
+
+      for i in $(seq 1 30); do
+        if ! kill -0 "$APP_PID" 2>/dev/null; then
+          echo "NEXUS process exited unexpectedly"
+          exit 1
+        fi
+
+        if curl -s -o /dev/null http://127.0.0.1:8080/; then
+          echo "NEXUS started successfully"
+          exit 0
+        fi
+
+        sleep 2
+      done
+
+      echo "NEXUS startup timeout"
+      exit 1
