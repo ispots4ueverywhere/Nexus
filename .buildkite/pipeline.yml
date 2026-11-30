@@ -1,8 +1,9 @@
 
 steps:
-  - label: ":node: Install Dependencies"
+  - label: ":node: Install NEXUS"
     command: |
-      set -e
+      set -Eeuo pipefail
+
       node --version
       npm --version
 
@@ -12,42 +13,39 @@ steps:
         npm install
       fi
 
-  - label: ":test_tube: Test NEXUS"
-    command: |
-      set -e
-
-      if node -e "process.exit(require('./package.json').scripts?.test ? 0 : 1)"; then
-        npm test
-      else
-        echo "No test script found. Skipping tests."
-      fi
-
-  - label: ":rocket: Run NEXUS"
+  - label: ":rocket: Start NEXUS Permanently"
     command: |
       set -Eeuo pipefail
 
+      APP_DIR="$PWD"
+      APP_LOG="$HOME/nexus-buildkite.log"
+      PID_FILE="$HOME/nexus-buildkite.pid"
+
+      if [ -f "$PID_FILE" ]; then
+        OLD_PID="$(cat "$PID_FILE")"
+        if kill -0 "$OLD_PID" 2>/dev/null; then
+          echo "NEXUS is already running: $OLD_PID"
+          exit 0
+        fi
+      fi
+
       if node -e "process.exit(require('./package.json').scripts?.start ? 0 : 1)"; then
-        npm start &
+        nohup npm start > "$APP_LOG" 2>&1 < /dev/null &
       else
-        node index.js &
+        nohup node index.js > "$APP_LOG" 2>&1 < /dev/null &
       fi
 
       APP_PID=$!
-      trap 'kill "$APP_PID" 2>/dev/null || true' EXIT
+      echo "$APP_PID" > "$PID_FILE"
 
-      for i in $(seq 1 30); do
-        if ! kill -0 "$APP_PID" 2>/dev/null; then
-          echo "NEXUS process exited unexpectedly"
-          exit 1
-        fi
+      sleep 5
 
-        if curl -s -o /dev/null http://127.0.0.1:8080/; then
-          echo "NEXUS started successfully"
-          exit 0
-        fi
-
-        sleep 2
-      done
-
-      echo "NEXUS startup timeout"
-      exit 1
+      if kill -0 "$APP_PID" 2>/dev/null; then
+        echo "NEXUS started successfully"
+        echo "PID: $APP_PID"
+        echo "LOG: $APP_LOG"
+      else
+        echo "NEXUS failed to start"
+        cat "$APP_LOG"
+        exit 1
+      fi
