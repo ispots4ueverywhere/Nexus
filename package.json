@@ -1,10 +1,11 @@
 {
   "name": "nexus-cpanel-panel",
-  "version": "1.2.0",
-  "description": "NEXUS VLESS user management panel with backup, restore, bulk proxy import, endpoint checks and Xray chain config builder",
+  "version": "1.3.0",
+  "description": "NEXUS multi-admin VLESS panel with managed random loopback relays and pinned Xray XHTTP",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "check": "node --check index.js"
   },
   "dependencies": {
     "express": "^4.21.0",
