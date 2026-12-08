@@ -1115,7 +1115,9 @@ const server = http.createServer(app);
 
 // Separate HTTP listener for the hosting provider.
 const upstreamPort = process.env.PORT ? Number(process.env.PORT) : 0;
-const upstreamHost = process.env.IP || process.env.HOST || undefined;
+// The platform proxy reaches this container from outside, so the public
+// listener must bind on all interfaces rather than loopback.
+const upstreamHost = process.env.IP || '0.0.0.0';
 
 if (process.env.PORT &&
     (!Number.isInteger(upstreamPort) || upstreamPort < 1 || upstreamPort > 65535)) {
@@ -1263,7 +1265,9 @@ server.on('upgrade', handleWebSocketUpgrade);
 
 if (upstreamServer) {
   upstreamServer.on('upgrade', handleWebSocketUpgrade);
-  upstreamServer.listen(upstreamPort, upstreamHost);
+  upstreamServer.listen(upstreamPort, upstreamHost, () => {
+    console.log(`NEXUS public listener on ${upstreamHost}:${upstreamPort}`);
+  });
 }
 
 wss.on('connection', ws => {
