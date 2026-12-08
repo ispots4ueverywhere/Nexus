@@ -10,6 +10,7 @@ const net = require('net');
 const { spawn, execFileSync } = require('child_process');
 const https = require('https');
 const WebSocket = require('ws');
+const { LOOPBACK_HOST } = require('./lib/loopback');
 
 const app = express();
 const CLOUDFLARE_CONFIG = process.env.NEXUS_CLOUDFLARED_CONFIG || path.join(__dirname, 'cloudflare', '.cloudflared', 'config.yml');
@@ -339,7 +340,7 @@ function buildXrayConfig() {
   return {
     log: { loglevel: 'none' },
     inbounds: [{
-      tag: 'nexus-xhttp-in', listen: '127.0.0.1', port, protocol: 'vless',
+      tag: 'nexus-xhttp-in', listen: LOOPBACK_HOST, port, protocol: 'vless',
       settings: { clients, decryption: 'none' },
       streamSettings: { network: 'xhttp', security: 'none', xhttpSettings: { path: '/nexus-xhttp', mode: 'auto' } }
     }],
@@ -493,7 +494,7 @@ function canBindLocalPort(port) {
   return new Promise(resolve => {
     const probe = net.createServer();
     probe.once('error', () => resolve(false));
-    probe.listen(port, '127.0.0.1', () => probe.close(() => resolve(true)));
+    probe.listen(port, LOOPBACK_HOST, () => probe.close(() => resolve(true)));
   });
 }
 
@@ -1373,7 +1374,7 @@ let managedStartupError = '';
 function proxyHttpRequest(targetPort) {
   return (req, res) => {
     const upstream = http.request({
-      hostname: '127.0.0.1',
+      hostname: LOOPBACK_HOST,
       port: targetPort,
       method: req.method,
       path: req.url,
@@ -1393,7 +1394,7 @@ function proxyHttpRequest(targetPort) {
 }
 
 function proxyWebSocketUpgrade(req, socket, head, targetPort) {
-  const upstream = net.connect({ host: '127.0.0.1', port: targetPort });
+  const upstream = net.connect({ host: LOOPBACK_HOST, port: targetPort });
   upstream.once('connect', () => {
     const lines = [`${req.method} ${req.url} HTTP/${req.httpVersion}`];
     for (let i = 0; i < req.rawHeaders.length; i += 2) {
@@ -1433,7 +1434,7 @@ async function listenOnManagedPort(listener, key) {
         const onListening = () => { listener.removeListener('error', onError); resolve(); };
         listener.once('error', onError);
         listener.once('listening', onListening);
-        listener.listen(candidate, '127.0.0.1');
+        listener.listen(candidate, LOOPBACK_HOST);
       });
       if (ports[key] !== candidate) persistManagedPorts({ [key]: candidate });
       return candidate;
@@ -1456,9 +1457,9 @@ function updateCloudflareIngress(ports) {
     'ingress:',
     `  - hostname: ${FIXED_XHTTP_HOST}`,
     '    path: ^/nexus-xhttp(?:/.*)?$',
-    `    service: http://127.0.0.1:${ports.xhttpRelayPort}`,
+    `    service: http://${LOOPBACK_HOST}:${ports.xhttpRelayPort}`,
     `  - hostname: ${FIXED_XHTTP_HOST}`,
-    `    service: http://127.0.0.1:${ports.panelRelayPort}`,
+    `    service: http://${LOOPBACK_HOST}:${ports.panelRelayPort}`,
     '  - service: http_status:404',
     ''
   ].join('\n');
