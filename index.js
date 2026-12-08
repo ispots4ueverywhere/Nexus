@@ -1117,7 +1117,7 @@ const server = http.createServer(app);
 const upstreamPort = process.env.PORT ? Number(process.env.PORT) : 0;
 // The platform proxy reaches this container from outside, so the public
 // listener must bind on all interfaces rather than loopback.
-const upstreamHost = process.env.IP || '0.0.0.0';
+const upstreamHost = '0.0.0.0';
 
 if (process.env.PORT &&
     (!Number.isInteger(upstreamPort) || upstreamPort < 1 || upstreamPort > 65535)) {
